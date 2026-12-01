@@ -71,6 +71,40 @@ export default async function handler(req, res) {
     const parts = data.candidates?.[0]?.content?.parts;
     const text = parts ? parts.map(p => p.text || '').join('') : 'لم يتم استلام رد، يرجى المحاولة لاحقاً.';
 
+    // حفظ المحادثة سحابياً في Supabase إذا تم ضبط متغيرات البيئة وتم إرسال conversationId
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseKey && body.conversationId) {
+      const sbHeaders = {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+        'Content-Type': 'application/json',
+      };
+      const firstUser = cleanContents.find(m => m.role === 'user')?.parts?.[0]?.text || 'محادثة جديدة';
+      const lastUser = [...cleanContents].reverse().find(m => m.role === 'user')?.parts?.[0]?.text || '';
+      const now = new Date().toISOString();
+
+      await fetch(`${supabaseUrl}/rest/v1/conversations`, {
+        method: 'POST',
+        headers: { ...sbHeaders, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({
+          id: body.conversationId,
+          title: firstUser.slice(0, 80),
+          updated_at: now,
+        }),
+      }).catch(() => {});
+
+      const toInsert = [];
+      if (lastUser) toInsert.push({ conversation_id: body.conversationId, role: 'user', content: lastUser, created_at: now });
+      toInsert.push({ conversation_id: body.conversationId, role: 'model', content: text, created_at: now });
+
+      await fetch(`${supabaseUrl}/rest/v1/messages`, {
+        method: 'POST',
+        headers: sbHeaders,
+        body: JSON.stringify(toInsert),
+      }).catch(() => {});
+    }
+
     return res.status(200).json({ text });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'Internal Server Error' });
