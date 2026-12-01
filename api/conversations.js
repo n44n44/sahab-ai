@@ -22,10 +22,12 @@ export default async function handler(req, res) {
 
   const headers = {
     apikey: supabaseKey,
-    Authorization: `Bearer ${supabaseKey}`,
     'Content-Type': 'application/json',
     Prefer: 'return=representation',
   };
+  if (!supabaseKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${supabaseKey}`;
+  }
 
   try {
     const id = req.query?.id;

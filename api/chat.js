@@ -77,9 +77,11 @@ export default async function handler(req, res) {
     if (supabaseUrl && supabaseKey && body.conversationId) {
       const sbHeaders = {
         apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
         'Content-Type': 'application/json',
       };
+      if (!supabaseKey.startsWith('sb_')) {
+        sbHeaders.Authorization = `Bearer ${supabaseKey}`;
+      }
       const firstUser = cleanContents.find(m => m.role === 'user')?.parts?.[0]?.text || 'محادثة جديدة';
       const lastUser = [...cleanContents].reverse().find(m => m.role === 'user')?.parts?.[0]?.text || '';
       const now = new Date().toISOString();

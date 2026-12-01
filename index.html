@@ -559,6 +559,10 @@
     // رابط الـ Cloudflare Worker (اختياري - اتركه فارغاً إذا كنت تستخدم المفتاح المباشر):
     const WORKER_URL = "";
 
+    // إعدادات Supabase السحابية (مربوطة بمشروعك في Supabase للحفظ السحابي على جميع الأجهزة):
+    const SUPABASE_URL = "https://lsssnvxchanxiogyxvwu.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_BQX5iuin12DwPd-qTANKrA_tU-1C84K";
+
     // رقم التواصل. رمز الدولة 967 (اليمن): غيّره إذا رقمك من دولة ثانية
     const PHONE = "778267604";
     const COUNTRY_CODE = "967";
@@ -630,6 +634,14 @@
       }
 
       async function detectBackend() {
+        if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+          try {
+            const sbPing = await fetch(`${SUPABASE_URL}/rest/v1/conversations?select=id&limit=1`, {
+              headers: sbHeaders(),
+            });
+            if (sbPing.ok) return "supabase-direct";
+          } catch (_) {}
+        }
         if (!window.location.protocol.startsWith("http")) return "indexeddb";
         try {
           const r = await fetch("/api/health");
@@ -646,6 +658,18 @@
           }
         } catch (_) {}
         return "indexeddb";
+      }
+
+      function sbHeaders(extra = {}) {
+        const h = {
+          apikey: SUPABASE_ANON_KEY,
+          "Content-Type": "application/json",
+          ...extra,
+        };
+        if (!SUPABASE_ANON_KEY.startsWith("sb_")) {
+          h.Authorization = "Bearer " + SUPABASE_ANON_KEY;
+        }
+        return h;
       }
 
       async function idbListConversations() {
@@ -729,15 +753,17 @@
       }
 
       async function list() {
-        if (backendMode === "sqlite") {
+        if (backendMode === "supabase-direct") {
           try {
-            const r = await fetch("/api/conversations");
+            const r = await fetch(`${SUPABASE_URL}/rest/v1/conversations?order=updated_at.desc&select=*`, {
+              headers: sbHeaders(),
+            });
             if (r.ok) {
-              const j = await r.json();
-              if (Array.isArray(j.conversations)) return j.conversations;
+              const rows = await r.json();
+              if (Array.isArray(rows)) return rows;
             }
           } catch (_) {}
-        } else if (backendMode === "supabase") {
+        } else if (backendMode === "sqlite" || backendMode === "supabase") {
           try {
             const r = await fetch("/api/conversations");
             if (r.ok) {
@@ -750,7 +776,19 @@
       }
 
       async function get(id) {
-        if (backendMode === "sqlite") {
+        if (backendMode === "supabase-direct") {
+          try {
+            const [cRes, mRes] = await Promise.all([
+              fetch(`${SUPABASE_URL}/rest/v1/conversations?id=eq.${encodeURIComponent(id)}&select=*`, { headers: sbHeaders() }),
+              fetch(`${SUPABASE_URL}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(id)}&order=id.asc&select=*`, { headers: sbHeaders() }),
+            ]);
+            if (cRes.ok && mRes.ok) {
+              const convs = await cRes.json();
+              const messages = await mRes.json();
+              if (Array.isArray(convs) && convs[0]) return { ...convs[0], messages };
+            }
+          } catch (_) {}
+        } else if (backendMode === "sqlite") {
           try {
             const r = await fetch(`/api/conversations/${encodeURIComponent(id)}`);
             if (r.ok) return await r.json();
@@ -766,6 +804,26 @@
 
       async function saveTurn(convId, titleHint, userText, botText) {
         await idbSaveTurn(convId, titleHint, userText, botText).catch(() => {});
+        const now = new Date().toISOString();
+        const title = String(titleHint || userText || "محادثة جديدة").trim().slice(0, 80);
+
+        if (backendMode === "supabase-direct") {
+          await fetch(`${SUPABASE_URL}/rest/v1/conversations`, {
+            method: "POST",
+            headers: sbHeaders({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+            body: JSON.stringify({ id: convId, title, updated_at: now }),
+          }).catch(() => {});
+          await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
+            method: "POST",
+            headers: sbHeaders({ Prefer: "return=minimal" }),
+            body: JSON.stringify([
+              { conversation_id: convId, role: "user", content: userText, created_at: now },
+              { conversation_id: convId, role: "model", content: botText, created_at: now },
+            ]),
+          }).catch(() => {});
+          return;
+        }
+
         const payload = {
           conversationId: convId,
           title: titleHint,
@@ -791,7 +849,12 @@
 
       async function remove(id) {
         await idbDeleteConversation(id).catch(() => {});
-        if (backendMode === "sqlite") {
+        if (backendMode === "supabase-direct") {
+          await fetch(`${SUPABASE_URL}/rest/v1/conversations?id=eq.${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: sbHeaders(),
+          }).catch(() => {});
+        } else if (backendMode === "sqlite") {
           await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
         } else if (backendMode === "supabase") {
           await fetch(`/api/conversations?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
@@ -1059,7 +1122,7 @@
       dbStatusBadge.textContent =
         backendMode === "sqlite"
           ? "متصل بقاعدة البيانات المحلية (SQLite) + حفظ المتصفح (IndexedDB)"
-          : backendMode === "supabase"
+          : (backendMode === "supabase" || backendMode === "supabase-direct")
           ? "متصل بقاعدة البيانات السحابية (Supabase) + حفظ المتصفح (IndexedDB)"
           : "محفوظ تلقائياً في قاعدة بيانات المتصفح (IndexedDB)";
 
