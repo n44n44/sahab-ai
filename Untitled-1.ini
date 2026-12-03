@@ -38,8 +38,18 @@ export default {
     // تنظيف المحادثة
     const raw = Array.isArray(body.contents) ? body.contents.slice(-MAX_TURNS) : [];
     const contents = raw
-      .filter(m => m && (m.role === "user" || m.role === "model") && m.parts && typeof m.parts[0]?.text === "string")
-      .map(m => ({ role: m.role, parts: [{ text: m.parts[0].text.slice(0, MAX_CHARS) }] }));
+      .filter(m => m && (m.role === "user" || m.role === "model") && Array.isArray(m.parts))
+      .map(m => {
+        const cleanParts = [];
+        for (const p of m.parts) {
+          if (p && typeof p.text === "string" && p.text) {
+            cleanParts.push({ text: p.text.slice(0, MAX_CHARS) });
+          } else if (p && p.inlineData && typeof p.inlineData.data === "string" && typeof p.inlineData.mimeType === "string") {
+            cleanParts.push({ inlineData: { mimeType: p.inlineData.mimeType, data: p.inlineData.data } });
+          }
+        }
+        return { role: m.role, parts: cleanParts.length ? cleanParts : [{ text: "" }] };
+      });
     if (!contents.length || contents[contents.length - 1].role !== "user") {
       return reply({ error: "Empty question" }, 400, cors);
     }

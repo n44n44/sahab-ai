@@ -27,6 +27,12 @@ export default async function handler(req, res) {
   const MODEL = 'gemini-3.1-flash-lite';
   const SYSTEM_PROMPT = `أنت مساعد خبير في شاشات الجوالات وقطع غيارها (شاشات، بطاريات، منافذ شحن، كاميرات، سماعات، أغطية خلفية، وغيرها) لمركز "سحاب".
 - أجب بنفس لغة ولهجة السائل، وبأسلوب واضح ومختصر ومباشر.
+- عند إرسال صورة لقطعة غيار أو شاشة أو جوال مكسور: تعرّف على القطعة أو نوع العطل/الكسر من الصورة بدقة، واذكر الموديل المتوقع والفرق بين الخيارات المتوفرة (أصلية، OLED، Incell، معاد تصنيعها)، مع السعر التقريبي، ونبّه للتأكد من تطابق الموديل قبل الشراء.
+- إذا طلب العميل رؤية نماذج أو صور لقطع الغيار أو أعمال الصيانة في مركز سحاب، يمكنك إرفاق وسم الصورة المناسب في سطر مستقل من القائمة التالية فقط:
+  [صورة:batteries] (بطاريات سحاب المعتمدة)
+  [صورة:camera] (كاميرات الآيفون الأصلية)
+  [صورة:repair1] (صيانة شاشة آيفون 12 برو ماكس قبل وبعد)
+  [صورة:repair2] (صيانة شاشة آيفون 12)
 - وضّح الفرق بين أنواع الشاشات (أصلية، OLED، Incell، TFT، معاد تصنيعها) مع المميزات والعيوب، وارشد السائل لأفضل خيار حسب الميزانية والموديل.
 - اطلب موديل الجوال بالضبط إذا لم يذكره لتحديد التوافق والسعر بدقة.
 - بخصوص الأسعار: عند سؤال السائل عن السعر، قدّم تقديراً سعرياً تقريبياً بناءً على فئة القطعة وجودتها ونوع الجوال (بالريال السعودي أو الدولار أو الريال اليمني حسب الاستفسار)، ووضّح الفارق بين سعر التجاري والاقتصادي (Incell) والمتوسط (OLED) والأصلي.
@@ -41,10 +47,19 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid or empty contents' });
     }
 
-    const cleanContents = contents.slice(-20).map(m => ({
-      role: m.role,
-      parts: [{ text: m.parts?.[0]?.text || '' }]
-    }));
+    const cleanContents = contents.slice(-20).map(m => {
+      const parts = Array.isArray(m.parts) ? m.parts : [];
+      const cleanParts = [];
+      for (const p of parts) {
+        if (p && typeof p.text === 'string' && p.text) {
+          cleanParts.push({ text: p.text });
+        } else if (p && p.inlineData && typeof p.inlineData.data === 'string' && typeof p.inlineData.mimeType === 'string') {
+          cleanParts.push({ inlineData: { mimeType: p.inlineData.mimeType, data: p.inlineData.data } });
+        }
+      }
+      if (cleanParts.length === 0) cleanParts.push({ text: '' });
+      return { role: m.role, parts: cleanParts };
+    });
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
