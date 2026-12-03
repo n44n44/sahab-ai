@@ -716,13 +716,14 @@
     .img-lightbox {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, .86);
+      background: rgba(0, 0, 0, .88);
       z-index: 90;
       display: none;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 14px;
       padding: 20px;
-      cursor: zoom-out;
     }
 
     .img-lightbox.open {
@@ -731,9 +732,147 @@
 
     .img-lightbox img {
       max-width: 95vw;
-      max-height: 90vh;
+      max-height: 82vh;
       border-radius: 14px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+    }
+
+    .lightbox-bar {
+      display: flex;
+      gap: 10px;
+    }
+
+    .lightbox-btn {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 8px 16px;
+      border-radius: 12px;
+      font: inherit;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lightbox-btn.primary {
+      background: var(--grad);
+      border-color: transparent;
+      color: var(--accent-ink);
+    }
+
+    /* توليد الصور بالذكاء الاصطناعي داخل المحادثة */
+    .gen-loading-box {
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      background: linear-gradient(110deg, var(--bg) 8%, var(--surface) 18%, var(--bg) 33%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s linear infinite;
+      border-radius: 14px;
+      padding: 26px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 340px;
+      text-align: center;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    @keyframes shimmer {
+      to { background-position-x: -200%; }
+    }
+
+    .gen-spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(62, 134, 242, .25);
+      border-top-color: var(--accent2);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .bot-gen-card {
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      border-radius: 14px;
+      overflow: hidden;
+      max-width: 360px;
+    }
+
+    .bot-gen-card img {
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .gen-actions {
+      display: flex;
+      gap: 6px;
+      padding: 8px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+    }
+
+    .gen-action-btn {
+      flex: 1;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 8px;
+      border-radius: 9px;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: border-color .15s, background .15s;
+    }
+
+    .gen-action-btn:hover {
+      border-color: var(--accent2);
+      background: rgba(62, 134, 242, .14);
+    }
+
+    .gen-error-box {
+      margin-top: 10px;
+      border: 1px solid rgba(242, 145, 138, .45);
+      background: rgba(242, 145, 138, .08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--err);
+      font-size: .84rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .retry-btn {
+      align-self: flex-start;
+      border: 1px solid var(--err);
+      background: transparent;
+      color: var(--err);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .retry-btn:hover {
+      background: rgba(242, 145, 138, .15);
     }
 
     .composer.drag-over {
@@ -848,11 +987,11 @@
         </div>
         <div class="composer" id="composerBox">
           <input type="file" id="imageInput" accept="image/*" hidden>
-          <button class="attach-btn" id="attachBtn" type="button" title="إرفاق أو تصوير قطعة غيار" aria-label="إرفاق صورة قطعة">📷</button>
-          <textarea id="input" rows="1" placeholder="اكتب سؤالك أو ارفع صورة القطعة/الشاشة..." aria-label="سؤالك"></textarea>
+          <button class="attach-btn" id="attachBtn" type="button" title="إرفاق أو تصوير قطعة غيار / Attach Image" aria-label="إرفاق صورة">📷</button>
+          <textarea id="input" dir="auto" rows="1" placeholder="اسأل أو اطلب إنشاء/تعديل صورة... (Ask or generate an image)" aria-label="سؤالك"></textarea>
           <button id="send">إرسال</button>
         </div>
-        <div class="composer-note">مساعد سحاب الذكي • يمكنك إرسال صورة أي قطعة أو شاشة للتعرف عليها • <b id="notePhone">778267604</b></div>
+        <div class="composer-note">مساعد سحاب الذكي • يدعم تحليل وتوليد وتعديل الصور بالعربية والإنجليزية • <b id="notePhone">778267604</b></div>
       </div>
     </main>
   </div>
@@ -860,6 +999,10 @@
   <!-- عارض تكبير الصور -->
   <div class="img-lightbox" id="imgLightbox" role="dialog" aria-label="عرض الصورة">
     <img id="lightboxImg" src="" alt="صورة مكبرة">
+    <div class="lightbox-bar">
+      <button class="lightbox-btn primary" id="lightboxSaveBtn" type="button">💾 حفظ / Save</button>
+      <button class="lightbox-btn" id="lightboxCloseBtn" type="button">✕ إغلاق / Close</button>
+    </div>
   </div>
 
   <script>
@@ -879,10 +1022,14 @@
     const PHONE = "778267604";
     const COUNTRY_CODE = "967";
 
-    const SYSTEM_PROMPT = `أنت مساعد خبير في شاشات الجوالات وقطع غيارها (شاشات، بطاريات، منافذ شحن، كاميرات، سماعات، أغطية خلفية، وغيرها) لمركز "سحاب".
-- أجب بنفس لغة ولهجة السائل، وبأسلوب واضح ومختصر ومباشر.
-- عند إرسال صورة لقطعة غيار أو شاشة أو جوال مكسور: تعرّف على القطعة أو نوع العطل/الكسر من الصورة بدقة، واذكر الموديل المتوقع والفرق بين الخيارات المتوفرة (أصلية، OLED، Incell، معاد تصنيعها)، مع السعر التقريبي، ونبّه للتأكد من تطابق الموديل قبل الشراء.
-- إذا طلب العميل رؤية نماذج أو صور لقطع الغيار أو أعمال الصيانة في مركز سحاب، يمكنك إرفاق وسم الصورة المناسب في سطر مستقل من القائمة التالية فقط:
+    const SYSTEM_PROMPT = `أنت مساعد خبير في شاشات الجوالات وقطع غيارها (شاشات، بطاريات، منافذ شحن، كاميرات، سماعات، أغطية خلفية، وغيرها) لمركز "سحاب"، ومزود أيضاً بقدرة توليد وتعديل الصور بالذكاء الاصطناعي.
+- أجب بنفس لغة ولهجة السائل (العربية أو الإنجليزية)، وبأسلوب واضح ومختصر ومباشر.
+- إذا طلب المستخدم إنشاء أو توليد أو رسم أو تصميم صورة جديدة (في أي موضوع يطلبه أو لقطع الجوالات)، أو طلب تعديل صورة مرفقة أو مولّدة سابقة (سواء بالعربية أو بالإنجليزية):
+  اكتب جملة ترحيبية قصيرة جداً بنفس لغة المستخدم، ثم أضف في سطر مستقل وسم التوليد بالصيغة التالية حرفياً:
+  [توليد_صورة: <detailed English prompt describing the exact visual scene, subject, colors, style, lighting, and any requested edits>]
+  مهم جداً: لا تعتذر أبداً عن توليد الصور ولا تكتب روابط أو أوصافاً بديلة فقط، فقط أدرج وسم [توليد_صورة: ...] ليقوم النظام بتوليد الصورة الفعلية وعرضها للمستخدم فوراً.
+- عند إرسال صورة لقطعة غيار أو شاشة أو جوال مكسور (بدون طلب تعديل أو توليد): تعرّف على القطعة أو نوع العطل/الكسر من الصورة بدقة، واذكر الموديل المتوقع والفرق بين الخيارات المتوفرة (أصلية، OLED، Incell، معاد تصنيعها)، مع السعر التقريبي، ونبّه للتأكد من تطابق الموديل قبل الشراء.
+- إذا طلب العميل رؤية نماذج أو صور لقطع الغيار أو أعمال الصيانة الحقيقية في مركز سحاب، يمكنك إرفاق وسم الصورة المناسب في سطر مستقل من القائمة التالية فقط:
   [صورة:batteries] (بطاريات سحاب المعتمدة)
   [صورة:camera] (كاميرات الآيفون الأصلية)
   [صورة:repair1] (صيانة شاشة آيفون 12 برو ماكس قبل وبعد)
@@ -891,7 +1038,7 @@
 - اطلب موديل الجوال بالضبط إذا لم يذكره لتحديد التوافق والسعر بدقة.
 - بخصوص الأسعار: عند سؤال السائل عن السعر، قدّم تقديراً سعرياً تقريبياً بناءً على فئة القطعة وجودتها ونوع الجوال (بالريال السعودي أو الدولار أو الريال اليمني حسب الاستفسار)، ووضّح الفارق بين سعر التجاري والاقتصادي (Incell) والمتوسط (OLED) والأصلي.
 - نبّه دائماً بلطف أن "الأسعار تقريبية وقابلة للتغيير حسب الموديل الدقيق وتغيرات سعر الصرف والسوق"، ولتأكيد السعر النهائي والتوفر، وجّهه للتواصل مباشرة مع سحاب عبر الرقم 778267604 (واتساب أو اتصال).
-- إذا كان السؤال خارج موضوع الجوالات وقطع غيارها، اعتذر بلطف وأعد توجيه السائل للموضوع.`;
+- إذا كان السؤال خارج موضوع الجوالات وقطع غيارها (ولم يكن طلب توليد/تعديل صورة)، اعتذر بلطف وأعد توجيه السائل للموضوع.`;
 
     const SAHAB_CATALOG_IMAGES = {
       batteries: {
@@ -913,10 +1060,10 @@
     };
 
     const SUGGESTIONS = [
+      "🎨 صمم صورة احترافية لشاشة آيفون 15 OLED",
       "📷 ارفع صورة قطعة أو شاشة لتحليلها",
       "كم سعر شاشة آيفون 11 تقريباً؟",
-      "وش الفرق بين OLED وIncell وTFT؟",
-      "أرني صور أعمال الصيانة وبطاريات سحاب"
+      "Generate an image of a futuristic phone repair lab"
     ];
     /* ==================== */
 
@@ -949,6 +1096,8 @@
     const composerBox = document.getElementById("composerBox");
     const imgLightbox = document.getElementById("imgLightbox");
     const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxSaveBtn = document.getElementById("lightboxSaveBtn");
+    const lightboxCloseBtn = document.getElementById("lightboxCloseBtn");
 
     const history = [];
     let currentConvId = null;
@@ -1242,11 +1391,33 @@
 
     showWelcome();
 
+    function isEnglishText(str) {
+      const enCount = (str.match(/[A-Za-z]/g) || []).length;
+      const arCount = (str.match(/[\u0600-\u06FF]/g) || []).length;
+      return enCount > arCount;
+    }
+
+    function downloadDataUrl(dataUrl, filename = "sahab-ai-image.jpg") {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
     function openLightbox(src) {
       lightboxImg.src = src;
       imgLightbox.classList.add("open");
     }
-    imgLightbox.addEventListener("click", () => imgLightbox.classList.remove("open"));
+    lightboxCloseBtn.addEventListener("click", () => imgLightbox.classList.remove("open"));
+    lightboxSaveBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      if (lightboxImg.src) downloadDataUrl(lightboxImg.src, `sahab-ai-${Date.now()}.jpg`);
+    });
+    imgLightbox.addEventListener("click", e => {
+      if (e.target === imgLightbox) imgLightbox.classList.remove("open");
+    });
 
     function clearPendingImage() {
       pendingImage = null;
@@ -1255,31 +1426,60 @@
       imgPreviewEl.src = "";
     }
 
+    function attachImageForEdit(dataUrl) {
+      const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!match) return;
+      pendingImage = {
+        mimeType: match[1],
+        base64: match[2],
+        dataUrl,
+        name: "تعديل صورة مولّدة / Edit image"
+      };
+      imgPreviewEl.src = dataUrl;
+      imgPreviewInfo.textContent = "جاهز للتعديل — اكتب التعديل المطلوب على هذه الصورة";
+      imgPreviewBar.classList.add("show");
+      input.focus();
+      input.placeholder = "مثال: غيّر الخلفية إلى أزرق داكن / Change background to dark blue";
+    }
+
+    function compressDataUrl(rawDataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("تعذر معالجة الصورة"));
+        img.onload = () => {
+          const maxDim = 1024;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          resolve({
+            mimeType: "image/jpeg",
+            base64: dataUrl.split(",")[1],
+            dataUrl
+          });
+        };
+        img.src = rawDataUrl;
+      });
+    }
+
     function compressImage(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("تعذر قراءة الصورة"));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("الملف ليس صورة صالحة"));
-          img.onload = () => {
-            const maxDim = 1024;
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              const ratio = Math.min(maxDim / width, maxDim / height);
-              width = Math.round(width * ratio);
-              height = Math.round(height * ratio);
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-            const base64 = dataUrl.split(",")[1];
-            resolve({ mimeType: "image/jpeg", base64, dataUrl, name: file.name || "صورة قطعة" });
-          };
-          img.src = reader.result;
+        reader.onload = async () => {
+          try {
+            const compressed = await compressDataUrl(reader.result);
+            resolve({ ...compressed, name: file.name || "صورة قطعة" });
+          } catch (e) {
+            reject(e);
+          }
         };
         reader.readAsDataURL(file);
       });
@@ -1406,6 +1606,7 @@
       if (cls === "user") {
         const d = document.createElement("div");
         d.className = "msg user";
+        d.setAttribute("dir", "auto");
         if (imageSrc) {
           const img = document.createElement("img");
           img.className = "msg-img";
@@ -1431,10 +1632,221 @@
       avatar.alt = "مساعد سحاب";
       const d = document.createElement("div");
       d.className = "msg bot";
+      d.setAttribute("dir", "auto");
       row.append(avatar, d);
       chatInner.appendChild(row);
       log.scrollTop = log.scrollHeight;
       return d;
+    }
+
+    function parseGenerateTag(text) {
+      const regex = /\[(?:توليد_صورة|GENERATE_IMAGE)\s*:\s*([^\]]+)\]/i;
+      const m = text.match(regex);
+      if (!m) return { cleanText: text, genPrompt: null };
+      const cleanText = text.replace(regex, "").replace(/\n{3,}/g, "\n\n").trim();
+      return { cleanText, genPrompt: m[1].trim() };
+    }
+
+    function looksLikeDirectImageRequest(userText) {
+      const t = (userText || "").trim();
+      if (/^\/(img|image|draw)\s+/i.test(t)) return t.replace(/^\/(img|image|draw)\s+/i, "").trim();
+      const arMatch = t.match(/^(?:ارسم|صمم|انشئ|أنشئ|ولد|ولّد|اصنع|اعمل)\s+(?:لي\s+)?(?:صورة|صور|تصميم)\s*(.+)$/i);
+      if (arMatch) return arMatch[1].trim();
+      const enMatch = t.match(/^(?:generate|create|draw|make|design)\s+(?:an?\s+)?(?:image|picture|photo|logo|illustration)\s+(?:of\s+)?(.+)$/i);
+      if (enMatch) return enMatch[1].trim();
+      return null;
+    }
+
+    async function generateImageFromApi(prompt, sourceInlineData = null) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      const isServerBacked =
+        window.location.protocol.startsWith("http") &&
+        (window.location.hostname === "localhost" ||
+         window.location.hostname === "127.0.0.1" ||
+         window.location.hostname.includes("vercel.app"));
+
+      try {
+        // 1. إذا كان يعمل عبر server.js أو Vercel، نستخدم /api/generate-image
+        if (isServerBacked) {
+          try {
+            const apiRes = await fetch("/api/generate-image", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ prompt, sourceImage: sourceInlineData }),
+              signal: controller.signal,
+            });
+            const data = await apiRes.json().catch(() => ({}));
+            if (apiRes.ok && data.dataUrl) {
+              const compressed = await compressDataUrl(data.dataUrl);
+              return compressed.dataUrl;
+            }
+            if (apiRes.status === 402 || apiRes.status === 429) {
+              const err = new Error(data.error || "Rate limit reached");
+              err.retryAfter = data.retryAfter || 30;
+              throw err;
+            }
+          } catch (e) {
+            if (e.retryAfter) throw e;
+          }
+        }
+
+        // 2. محاولة Gemini Image API مباشرة (إذا توفرت الحصة)
+        if (GEMINI_API_KEY) {
+          try {
+            const parts = [{ text: prompt }];
+            if (sourceInlineData?.data && sourceInlineData?.mimeType) {
+              parts.push({ inlineData: { mimeType: sourceInlineData.mimeType, data: sourceInlineData.data } });
+            }
+            const gRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${GEMINI_API_KEY}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts }],
+                  generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+                }),
+                signal: controller.signal,
+              }
+            );
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const imgPart = gData.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+              if (imgPart) {
+                const rawUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+                const compressed = await compressDataUrl(rawUrl);
+                return compressed.dataUrl;
+              }
+            }
+          } catch (_) {}
+        }
+
+        // 3. التوليد المباشر عبر Pollinations Image API
+        const seed = Math.floor(Math.random() * 1000000);
+        const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+        const pRes = await fetch(pollUrl, { signal: controller.signal });
+        const ct = pRes.headers.get("content-type") || "";
+
+        if (!pRes.ok || !ct.startsWith("image/")) {
+          const errRaw = await pRes.text().catch(() => "");
+          let errMsg = `تعذر توليد الصورة (${pRes.status})`;
+          let retryAfter = 0;
+          try {
+            const parsed = JSON.parse(errRaw);
+            errMsg = parsed.error?.message || parsed.message || errMsg;
+            const m = errMsg.match(/Retry after (\d+)s/i);
+            if (m) retryAfter = Number(m[1]);
+          } catch (_) {}
+          const err = new Error(errMsg);
+          err.retryAfter = retryAfter;
+          throw err;
+        }
+
+        const blob = await pRes.blob();
+        const rawDataUrl = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result);
+          r.onerror = () => rej(new Error("تعذر قراءة الصورة المولدة"));
+          r.readAsDataURL(blob);
+        });
+        const compressed = await compressDataUrl(rawDataUrl);
+        return compressed.dataUrl;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function renderGeneratedImageCard(containerEl, dataUrl, isEn = false) {
+      const card = document.createElement("div");
+      card.className = "bot-gen-card";
+
+      const img = document.createElement("img");
+      img.src = dataUrl;
+      img.alt = isEn ? "AI generated image" : "صورة مولّدة بالذكاء الاصطناعي";
+      img.onclick = () => openLightbox(dataUrl);
+
+      const actions = document.createElement("div");
+      actions.className = "gen-actions";
+
+      const openBtn = document.createElement("button");
+      openBtn.className = "gen-action-btn";
+      openBtn.type = "button";
+      openBtn.textContent = isEn ? "🔍 Open" : "🔍 فتح";
+      openBtn.onclick = () => openLightbox(dataUrl);
+
+      const saveBtn = document.createElement("button");
+      saveBtn.className = "gen-action-btn";
+      saveBtn.type = "button";
+      saveBtn.textContent = isEn ? "💾 Save" : "💾 حفظ";
+      saveBtn.onclick = () => downloadDataUrl(dataUrl, `sahab-ai-${Date.now()}.jpg`);
+
+      const editBtn = document.createElement("button");
+      editBtn.className = "gen-action-btn";
+      editBtn.type = "button";
+      editBtn.textContent = isEn ? "✏️ Edit" : "✏️ تعديل";
+      editBtn.onclick = () => attachImageForEdit(dataUrl);
+
+      actions.append(openBtn, saveBtn, editBtn);
+      card.append(img, actions);
+      containerEl.appendChild(card);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function runImageGenerationInsideBubble({
+      bubbleEl,
+      introText,
+      genPrompt,
+      sourceInlineData,
+      isEn,
+      convId,
+      titleHint,
+      storedUserContent
+    }) {
+      const loadBox = document.createElement("div");
+      loadBox.className = "gen-loading-box";
+      loadBox.innerHTML = `<div class="gen-spinner"></div><span>${
+        isEn ? "🎨 Generating your image with AI..." : "🎨 جاري توليد الصورة بالذكاء الاصطناعي..."
+      }</span>`;
+      bubbleEl.appendChild(loadBox);
+      log.scrollTop = log.scrollHeight;
+
+      try {
+        const dataUrl = await generateImageFromApi(genPrompt, sourceInlineData);
+        loadBox.remove();
+        renderGeneratedImageCard(bubbleEl, dataUrl, isEn);
+
+        const finalText = introText || (isEn ? "Here is the generated image:" : "تم توليد الصورة المطلوبة:");
+        history.push({ role: "model", parts: buildHistoryParts(finalText, dataUrl) });
+        const storedBotContent = serializeMessage(finalText, dataUrl);
+        await ChatDB.saveTurn(convId, titleHint, storedUserContent, storedBotContent);
+        localStorage.setItem("sahab_last_conv_id", convId);
+        await renderHistorySidebar();
+      } catch (err) {
+        loadBox.remove();
+        const errBox = document.createElement("div");
+        errBox.className = "gen-error-box";
+        const waitSec = err.retryAfter ? ` (${isEn ? "Wait" : "انتظر"} ${err.retryAfter}s)` : "";
+        const msg = document.createElement("span");
+        msg.textContent = (isEn
+          ? `Could not generate image: ${err.message}${waitSec}`
+          : `تعذر توليد الصورة حالياً: ${err.message}${waitSec}`);
+
+        const retryBtn = document.createElement("button");
+        retryBtn.className = "retry-btn";
+        retryBtn.type = "button";
+        retryBtn.textContent = isEn ? "🔄 Retry" : "🔄 إعادة المحاولة";
+        retryBtn.onclick = async () => {
+          errBox.remove();
+          await runImageGenerationInsideBubble({
+            bubbleEl, introText, genPrompt, sourceInlineData, isEn, convId, titleHint, storedUserContent
+          });
+        };
+
+        errBox.append(msg, retryBtn);
+        bubbleEl.appendChild(errBox);
+        log.scrollTop = log.scrollHeight;
+      }
     }
 
     function sanitizeContentsForApi(contents) {
@@ -1516,32 +1928,59 @@
       const attached = pendingImage;
       if ((!rawText && !attached) || sendBtn.disabled) return;
 
+      const isEn = isEnglishText(rawText);
       const q = rawText || "تعرّف على هذه القطعة أو الشاشة في الصورة، واذكر النوع والموديل المتوقع والسعر التقريبي.";
       if (!currentConvId) currentConvId = generateConvId();
       const firstUserPartText = history[0]?.parts?.find(p => p.text)?.text;
       const titleHint = firstUserPartText || (attached && !rawText ? "📷 تحليل صورة قطعة" : q);
 
       input.value = ""; input.style.height = "auto";
+      input.placeholder = "اسأل أو اطلب إنشاء/تعديل صورة... (Ask or generate an image)";
       clearPendingImage();
 
       add(rawText || "📷 صورة قطعة للتحليل", "user", attached?.dataUrl || null);
       const userParts = buildHistoryParts(q, attached?.dataUrl || null);
       history.push({ role: "user", parts: userParts });
 
+      const storedUserContent = serializeMessage(rawText || "📷 صورة قطعة للتحليل", attached?.dataUrl || null);
+      const sourceInline = attached ? { mimeType: attached.mimeType, data: attached.base64 } : null;
+
       sendBtn.disabled = true;
       const wait = add("", "bot");
       wait.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
       try {
         const answer = await askGemini(history);
-        render(wait, answer);
-        history.push({ role: "model", parts: [{ text: answer }] });
-        const storedUserContent = serializeMessage(rawText || "📷 صورة قطعة للتحليل", attached?.dataUrl || null);
-        await ChatDB.saveTurn(currentConvId, titleHint, storedUserContent, answer);
-        localStorage.setItem("sahab_last_conv_id", currentConvId);
-        await renderHistorySidebar();
+        let { cleanText, genPrompt } = parseGenerateTag(answer);
+
+        // كشف احتياطي إذا طلب المستخدم توليد صورة مباشرةً
+        if (!genPrompt) {
+          const directPrompt = looksLikeDirectImageRequest(rawText);
+          if (directPrompt) genPrompt = directPrompt;
+        }
+
+        if (genPrompt) {
+          const introText = cleanText || (isEn ? "Generating your image:" : "تفضل، جاري تجهيز الصورة:");
+          render(wait, introText);
+          await runImageGenerationInsideBubble({
+            bubbleEl: wait,
+            introText,
+            genPrompt,
+            sourceInlineData: sourceInline,
+            isEn,
+            convId: currentConvId,
+            titleHint,
+            storedUserContent
+          });
+        } else {
+          render(wait, answer);
+          history.push({ role: "model", parts: [{ text: answer }] });
+          await ChatDB.saveTurn(currentConvId, titleHint, storedUserContent, answer);
+          localStorage.setItem("sahab_last_conv_id", currentConvId);
+          await renderHistorySidebar();
+        }
       } catch (e) {
         history.pop();
-        wait.textContent = e.message || "صار خطأ. جرّب مرة ثانية.";
+        wait.textContent = e.message || (isEn ? "An error occurred. Please try again." : "صار خطأ. جرّب مرة ثانية.");
         wait.classList.add("error");
       }
       sendBtn.disabled = false;
@@ -1594,7 +2033,12 @@
         const parsed = parseStoredMessage(m.content);
         history.push({ role: m.role, parts: buildHistoryParts(parsed.text, parsed.image) });
         const el = add(parsed.text, m.role === "user" ? "user" : "bot", parsed.image);
-        if (m.role !== "user") render(el, parsed.text);
+        if (m.role !== "user") {
+          render(el, parsed.text);
+          if (parsed.image) {
+            renderGeneratedImageCard(el, parsed.image, isEnglishText(parsed.text));
+          }
+        }
       }
       closeMobileSidebar();
       renderHistorySidebar();
@@ -1604,6 +2048,8 @@
       currentConvId = generateConvId();
       localStorage.removeItem("sahab_last_conv_id");
       history.length = 0;
+      clearPendingImage();
+      input.placeholder = "اسأل أو اطلب إنشاء/تعديل صورة... (Ask or generate an image)";
       showWelcome();
       closeMobileSidebar();
       renderHistorySidebar();

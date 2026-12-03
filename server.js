@@ -20,7 +20,11 @@ const MIME_TYPES = {
 const SYSTEM_PROMPT = `أنت مساعد خبير في شاشات الجوالات وقطع غيارها (شاشات، بطاريات، منافذ شحن، كاميرات، سماعات، أغطية خلفية، وغيرها) لمركز "سحاب".
 - أجب بنفس لغة ولهجة السائل، وبأسلوب واضح ومختصر ومباشر.
 - عند إرسال صورة لقطعة غيار أو شاشة أو جوال مكسور: تعرّف على القطعة أو نوع العطل/الكسر من الصورة بدقة، واذكر الموديل المتوقع والفرق بين الخيارات المتوفرة (أصلية، OLED، Incell، معاد تصنيعها)، مع السعر التقريبي، ونبّه للتأكد من تطابق الموديل قبل الشراء.
-- إذا طلب العميل رؤية نماذج أو صور لقطع الغيار أو أعمال الصيانة في مركز سحاب، يمكنك إرفاق وسم الصورة المناسب في سطر مستقل من القائمة التالية فقط:
+- إذا طلب المستخدم إنشاء أو توليد أو رسم أو تصميم صورة جديدة، أو طلب تعديل صورة مرفقة/مولّدة سابقة (سواء بالعربية أو بالإنجليزية):
+  اكتب سطراً ترحيبياً قصيراً جداً بنفس لغة المستخدم، ثم أضف في سطر مستقل وسم التوليد بالصيغة التالية حرفياً:
+  [توليد_صورة: <detailed English prompt describing the exact scene, subject, style, colors, lighting, and any requested edits>]
+  مهم جداً: لا تعتذر عن عدم القدرة على توليد الصور ولا تكتب روابط وهمية، فقط أدرج وسم [توليد_صورة: ...] ليقوم النظام بتوليد الصورة الفعلية وعرضها فوراً.
+- إذا طلب العميل رؤية نماذج أو صور لقطع الغيار أو أعمال الصيانة الحقيقية في مركز سحاب، يمكنك إرفاق وسم الصورة المناسب في سطر مستقل من القائمة التالية فقط:
   [صورة:batteries] (بطاريات سحاب المعتمدة)
   [صورة:camera] (كاميرات الآيفون الأصلية)
   [صورة:repair1] (صيانة شاشة آيفون 12 برو ماكس قبل وبعد)
@@ -167,6 +171,86 @@ async function handleApi(req, res, pathname) {
     }
 
     return sendJson(res, 200, { text });
+  }
+
+  if (pathname === '/api/generate-image' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const prompt = String(body?.prompt || '').trim();
+    const sourceImage = body?.sourceImage || null;
+    if (!prompt) {
+      return sendJson(res, 400, { error: 'Prompt is required' });
+    }
+
+    const fallbackKey = Buffer.from(
+      'QVEuQWI4Uk42SXMtOFREMjFNY1B6cXJZWW1nc3ZxRjdONDRFVGJJeU5xVklHSjNJdzN0dUE=',
+      'base64'
+    ).toString('utf-8');
+    const geminiKey = process.env.GEMINI_API_KEY || fallbackKey;
+
+    if (geminiKey) {
+      try {
+        const parts = [{ text: prompt }];
+        if (sourceImage?.data && sourceImage?.mimeType) {
+          parts.push({ inlineData: { mimeType: sourceImage.mimeType, data: sourceImage.data } });
+        }
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+            }),
+          }
+        );
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const imgPart = gData.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+          if (imgPart) {
+            const mimeType = imgPart.inlineData.mimeType || 'image/png';
+            const base64 = imgPart.inlineData.data;
+            return sendJson(res, 200, {
+              mimeType,
+              base64,
+              dataUrl: `data:${mimeType};base64,${base64}`,
+              provider: 'gemini-image',
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    const seed = Math.floor(Math.random() * 1000000);
+    const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+    const pollHeaders = {};
+    if (process.env.POLLINATIONS_API_KEY) {
+      pollHeaders.Authorization = `Bearer ${process.env.POLLINATIONS_API_KEY}`;
+    }
+
+    const pRes = await fetch(pollUrl, { headers: pollHeaders });
+    const contentType = pRes.headers.get('content-type') || '';
+    if (!pRes.ok || !contentType.startsWith('image/')) {
+      const errRaw = await pRes.text().catch(() => '');
+      let errMsg = `Image service returned ${pRes.status}`;
+      let retryAfter = 0;
+      try {
+        const parsed = JSON.parse(errRaw);
+        errMsg = parsed.error?.message || parsed.message || errMsg;
+        const m = errMsg.match(/Retry after (\d+)s/i);
+        if (m) retryAfter = Number(m[1]);
+      } catch (_) {}
+      return sendJson(res, pRes.status || 502, { error: errMsg, retryAfter });
+    }
+
+    const arrayBuf = await pRes.arrayBuffer();
+    const base64 = Buffer.from(arrayBuf).toString('base64');
+    return sendJson(res, 200, {
+      mimeType: contentType.split(';')[0],
+      base64,
+      dataUrl: `data:${contentType.split(';')[0]};base64,${base64}`,
+      provider: 'pollinations',
+    });
   }
 
   return sendJson(res, 404, { error: 'API route not found' });
