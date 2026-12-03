@@ -1014,6 +1014,9 @@
     // رابط الـ Cloudflare Worker (اختياري - اتركه فارغاً إذا كنت تستخدم المفتاح المباشر):
     const WORKER_URL = "";
 
+    // مفتاح Pollinations الاختياري (اتركه فارغاً للتوليد المجاني التلقائي أو ضع مفتاحك من enter.pollinations.ai لإلغاء الانتظار):
+    const POLLINATIONS_API_KEY = "";
+
     // إعدادات Supabase السحابية (مربوطة بمشروعك في Supabase للحفظ السحابي على جميع الأجهزة):
     const SUPABASE_URL = "https://lsssnvxchanxiogyxvwu.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_BQX5iuin12DwPd-qTANKrA_tU-1C84K";
@@ -1725,7 +1728,11 @@
         // 3. التوليد المباشر عبر Pollinations Image API
         const seed = Math.floor(Math.random() * 1000000);
         const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true&seed=${seed}`;
-        const pRes = await fetch(pollUrl, { signal: controller.signal });
+        const pollHeaders = {};
+        if (POLLINATIONS_API_KEY) {
+          pollHeaders.Authorization = "Bearer " + POLLINATIONS_API_KEY;
+        }
+        const pRes = await fetch(pollUrl, { headers: pollHeaders, signal: controller.signal });
         const ct = pRes.headers.get("content-type") || "";
 
         if (!pRes.ok || !ct.startsWith("image/")) {
@@ -1801,13 +1808,18 @@
       isEn,
       convId,
       titleHint,
-      storedUserContent
+      storedUserContent,
+      attempt = 1
     }) {
       const loadBox = document.createElement("div");
       loadBox.className = "gen-loading-box";
-      loadBox.innerHTML = `<div class="gen-spinner"></div><span>${
-        isEn ? "🎨 Generating your image with AI..." : "🎨 جاري توليد الصورة بالذكاء الاصطناعي..."
-      }</span>`;
+      const spinner = document.createElement("div");
+      spinner.className = "gen-spinner";
+      const statusText = document.createElement("span");
+      statusText.textContent = isEn
+        ? "🎨 Generating your image with AI..."
+        : "🎨 جاري توليد الصورة بالذكاء الاصطناعي...";
+      loadBox.append(spinner, statusText);
       bubbleEl.appendChild(loadBox);
       log.scrollTop = log.scrollHeight;
 
@@ -1823,6 +1835,38 @@
         localStorage.setItem("sahab_last_conv_id", convId);
         await renderHistorySidebar();
       } catch (err) {
+        // إذا كان الخطأ بسبب مهلة التوليد المجاني (مثلاً 45 ثانية)، ننتظر تلقائياً بعداد حي ثم نولّد الصورة
+        if (err.retryAfter && err.retryAfter > 0 && err.retryAfter <= 60 && attempt <= 2) {
+          let cancelled = false;
+          const cancelBtn = document.createElement("button");
+          cancelBtn.className = "retry-btn";
+          cancelBtn.type = "button";
+          cancelBtn.style.alignSelf = "center";
+          cancelBtn.textContent = isEn ? "Cancel" : "إلغاء";
+          cancelBtn.onclick = () => { cancelled = true; };
+          loadBox.appendChild(cancelBtn);
+
+          for (let sec = err.retryAfter + 1; sec > 0; sec--) {
+            if (cancelled) {
+              loadBox.remove();
+              return;
+            }
+            statusText.textContent = isEn
+              ? `⏳ Free limit reached — auto-generating in ${sec}s...`
+              : `⏳ الحد المجاني (صورة كل 45 ثانية) — سيتم التوليد تلقائياً خلال ${sec} ثانية...`;
+            await new Promise(r => setTimeout(r, 1000));
+          }
+          if (cancelled) {
+            loadBox.remove();
+            return;
+          }
+          loadBox.remove();
+          return runImageGenerationInsideBubble({
+            bubbleEl, introText, genPrompt, sourceInlineData, isEn, convId, titleHint, storedUserContent,
+            attempt: attempt + 1
+          });
+        }
+
         loadBox.remove();
         const errBox = document.createElement("div");
         errBox.className = "gen-error-box";
@@ -1839,7 +1883,8 @@
         retryBtn.onclick = async () => {
           errBox.remove();
           await runImageGenerationInsideBubble({
-            bubbleEl, introText, genPrompt, sourceInlineData, isEn, convId, titleHint, storedUserContent
+            bubbleEl, introText, genPrompt, sourceInlineData, isEn, convId, titleHint, storedUserContent,
+            attempt: 1
           });
         };
 
